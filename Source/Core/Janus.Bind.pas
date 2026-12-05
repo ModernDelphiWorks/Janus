@@ -839,6 +839,11 @@ begin
   end;
 end;
 
+function _NormalizeGuidString(const AField: TField): string;
+begin
+  Result := LowerCase(Trim(AField.AsString).Trim(['{', '}']));
+end;
+
 procedure TBind._SetFieldToPropertyString(const LProperty: TRttiProperty;
   const AField: TField; const AObject: TObject);
 begin
@@ -848,6 +853,8 @@ begin
   begin
     if (AField.DataType = ftBytes) and (AField.Size = 16) then
       LProperty.SetValue(AObject, GUIDToString(TGUID.Create(AField.AsBytes, TEndian.Big)))
+    else if AField.DataType = ftGuid then
+      LProperty.SetValue(AObject, _NormalizeGuidString(AField))
     else
       LProperty.SetValue(AObject, AField.AsString);
   end;
@@ -998,7 +1005,12 @@ begin
   /// Nullable
   if LProperty.IsNullable then
   begin
-    LProperty.SetValueNullable(AObject, LRttiType.Handle, AField.Value, False);
+    if (AField.DataType = ftGuid) and
+       (LRttiType.Handle = TypeInfo(Nullable<String>)) and
+       (not (TVarData(AField.Value).VType <= varNull)) then
+      LProperty.SetValueNullable(AObject, LRttiType.Handle, _NormalizeGuidString(AField), False)
+    else
+      LProperty.SetValueNullable(AObject, LRttiType.Handle, AField.Value, False);
   end
   else if LProperty.IsBlob then
   begin
